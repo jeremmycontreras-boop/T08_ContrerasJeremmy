@@ -1,0 +1,13 @@
+Solapamiento original: ['V002', 'V003', 'V004', 'V006', 'V007', 'V008', 'V009', 'V011']
+Train: (45, 5) ['V000', 'V001', 'V003', 'V004', 'V005', 'V006', 'V008', 'V009', 'V011']
+Test: (15, 5) ['V002', 'V007', 'V010']
+Intersección: []
+Controles de grupos y escalador: OK
+MAE baseline (mm): 0.022583
+Error máximo (mm): 0.037279
+MAE por viga (mm):
+beam_id
+V002    0.023401
+V007    0.018480
+V010    0.025869
+Versiones: 3.13.5 2.3.5 2.2.3 1.8.0

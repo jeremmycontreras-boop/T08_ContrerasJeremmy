@@ -1,0 +1,54 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,booktabs,tabularx,csquotes}
+\usepackage[right=2cm,left=2.5cm,top=2.5cm,bottom=2cm,footskip=1cm]{geometry}
+\usepackage[backend=biber,style=authoryear,giveninits=true]{biblatex}
+\addbibresource{bibfile.bib}
+\usepackage{hyperref}
+\title{Test 08: Diagnóstico de fuga de información y referencia física}
+\author{Jeremmy Contreras\\{\footnotesize Departamento de Ingeniería en Obras Civiles, Universidad de Santiago de Chile}}
+\date{3 de diciembre de 2026}
+\begin{document}
+\maketitle
+\noindent Herramientas Computacionales para Ingeniería II -- Unidad 4
+\section{Diagnóstico del procedimiento}
+El CSV contiene 12 vigas con cinco casos de carga cada una (60 registros sintéticos). La unidad independiente es la viga, no el caso de carga: los registros de una misma estructura comparten geometría y módulo elástico. El objetivo es evaluar la capacidad de generalizar a estructuras nuevas. Se auditó el script original, siguiendo los principios de separación y preprocesamiento de \textcite{sklearn}.
+
+\begin{table}[h!]
+\centering\small
+\caption{Riesgos, efectos, correcciones y pruebas.}
+\begin{tabularx}{\linewidth}{@{}p{.19\linewidth}XXX@{}}
+\toprule
+Riesgo y causa & Efecto & Corrección & Prueba \\\midrule
+Fuga por grupos: división aleatoria por filas (línea 12). & El modelo podría reconocer geometrías ya vistas; error de generalización sesgado. & Separar con GroupShuffleSplit usando beam\_id. & Ocho IDs compartidos originalmente; cero después. \\
+Fuga de escalamiento: fit\_transform global (línea 11). & Media y varianza incorporan información del test; evaluación contaminada. & Dividir primero; fit solo en train y transform en test. & Comparar media, varianza y número de muestras del escalador con train. \\
+Pérdida de trazabilidad: se descarta beam\_id y solo se imprimen dimensiones (líneas 8--13). & Las dimensiones no detectan dependencia entre casos; se puede aceptar una prueba inválida. & Conservar IDs e índices y exportar asignación por caso. & Aserciones de disjunción, cobertura y cinco casos por viga; CSV de particiones. \\
+Ausencia de validación y baseline (líneas 12--13). & Si se seleccionara un modelo mirando test, se sesgaría la evaluación; sin referencia no se interpreta su error. & Reservar validación por grupos para selección futura; definir referencia física. & Baseline ejecutado en test; no se seleccionó ni entrenó modelo. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\section{Corrección y comprobación}
+Se utilizó una semilla fija de 7 y una fracción de prueba de 0,20 por grupos. El redondeo a tres vigas produce 25\% de los casos en test. Se ajustó StandardScaler únicamente con los 45 registros de entrenamiento. La prueba automática \texttt{assert g\_train.isdisjoint(g\_test)} verifica que $G_{train}\cap G_{test}=\varnothing$. También se comprobaron cobertura, unicidad de casos y estadísticas del escalador.
+\newpage
+\section{Resultados e interpretación}
+\begin{table}[h!]\centering\small
+\caption{Particiones obtenidas al ejecutar el código corregido.}
+\begin{tabularx}{\linewidth}{@{}lrrX@{}}\toprule
+Partición & Vigas & Casos & Identificadores \\\midrule
+Train & 9 & 45 & V000, V001, V003, V004, V005, V006, V008, V009, V011 \\
+Test & 3 & 15 & V002, V007, V010 \\\bottomrule
+\end{tabularx}\end{table}
+El solapamiento original fue de ocho vigas (V002, V003, V004, V006, V007, V008, V009 y V011). Tras corregir, la intersección es vacía y todos los controles se superan. Esto permite evaluar casos de estructuras no vistas, aunque tres vigas de prueba no bastan para garantizar generalización a cualquier geometría. Una partición adicional de validación, también exclusiva por viga, permitiría elegir hiperparámetros sin consultar test; por ejemplo, 7/2/3 vigas para train/validation/test. Con pocos grupos convendría además considerar validación cruzada agrupada dentro de train. No se implementó selección de modelos en este test.
+\section{Referencia física: Euler--Bernoulli}
+Para un voladizo prismático rectangular, empotrado en un extremo y con fuerza transversal puntual $P$ en el extremo libre, la magnitud de la flecha es
+\[
+ I=\frac{bh^3}{12},\qquad \delta_{EB}=\frac{PL^3}{3EI},\qquad \delta_{mm}=1000\,\delta_{EB}.
+\]
+Se supone elasticidad lineal, pequeñas deformaciones, sección constante, flexión respecto al eje asociado a $h$, empotramiento ideal y deformación por cortante despreciable. En SI: $P$ en N, $L,b,h$ en m, $E$ en Pa (N/m$^2$), $I$ en m$^4$ y flecha en m, convertida a mm para comparar con la etiqueta. La referencia usa exclusivamente entradas físicas sin escalar, sin ajustar parámetros a las etiquetas.
+
+En los 15 casos de test se obtuvo $MAE=0{,}022583$ mm y error absoluto máximo de $0{,}037279$ mm. Por viga, el MAE fue 0,023401 (V002), 0,018480 (V007) y 0,025869 mm (V010). El origen declarado en el CSV es sintético analítico con cortante; la diferencia puede incluir ese efecto y otras diferencias de generación. No corresponde a ensayos ni a simulaciones MAPDL/ANSYS. Un error pequeño no certifica seguridad ni cumplimiento de límites de servicio; se requiere un umbral físico y un dominio de aplicación justificados.
+\section{Trazabilidad y uso de IA}
+Se adjuntan datos originales, script auditado y corregido, salida de control, particiones y errores por caso, dependencias, README y fuentes LaTeX/BibTeX. Ejecución: Python 3.13.5, NumPy 2.3.5, pandas 2.2.3 y scikit-learn 1.8.0. Se utilizó ChatGPT para redactar el informe, diagnosticar y generar el código. Los resultados numéricos se obtuvieron ejecutando el script y sus aserciones, no de una respuesta generativa. La revisión final y entrega corresponden al estudiante.
+\printbibliography[title={Referencias}]
+\end{document}
